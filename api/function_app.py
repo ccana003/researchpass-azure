@@ -518,7 +518,9 @@ def wallet_qr_codes(req: func.HttpRequest) -> func.HttpResponse:
         from study_settings import get_settings
         from system_admin import read_settings
         from wallet_handoff import create
-        return response(create(normalize_irb(irb), user_id, get_settings(irb), read_settings(), payload), 200)
+        settings = get_settings(irb)
+        settings["participant_hub_url"] = published_participant_hub_url(irb)
+        return response(create(normalize_irb(irb), user_id, settings, read_settings(), payload), 200)
     except ValueError as exc:
         return response({"error": str(exc)}, 400)
     except RuntimeError as exc:

@@ -47,15 +47,29 @@ def generate_save_url(settings, participant_name, start_date="", end_date="", re
         "id": class_id,
         "issuerName": str(settings.get("platform_label") or "Miami CTSI")[:50],
         "reviewStatus": "UNDER_REVIEW",
+        "classTemplateInfo": {"cardTemplateOverride": {"cardRowTemplateInfos": [{"oneItem": {"item": {"firstValue": {"fields": [{"fieldPath": "object.textModulesData[\'helpful_information\']"}]}}}}]}},
     }
+    contact = str(settings.get("contact_email") or "")
+    pi = str(settings.get("pi_name") or "Not provided")
+    phone = str(settings.get("contact_phone") or "")
+    helpful = []
+    if start_date:
+        helpful.append("Start Date: " + start_date)
+    if end_date:
+        helpful.append("End Date: " + end_date)
+    helpful.extend(["PI: " + pi, "Contact: " + (contact or "Not provided")])
+    if phone:
+        helpful.append("Phone: " + phone)
     generic_object = {
         "id": object_id,
         "classId": class_id,
         "state": "ACTIVE",
-        "cardTitle": {"defaultValue": {"language": "en-US", "value": "ResearchPass"}},
+        "genericType": "GENERIC_TYPE_UNSPECIFIED",
+        "cardTitle": {"defaultValue": {"language": "en-US", "value": study_name}},
         "header": {"defaultValue": {"language": "en-US", "value": participant_name.strip()}},
-        "subheader": {"defaultValue": {"language": "en-US", "value": study_name}},
+        "subheader": {"defaultValue": {"language": "en-US", "value": "Research Participant"}},
         "textModulesData": [
+            {"id": "helpful_information", "header": "Helpful Information", "body": "\n".join(helpful)},
             {"id": "participant_name", "header": "Participant", "body": participant_name.strip()},
             {"id": "study_name", "header": "Study", "body": study_name},
             {"id": "principal_investigator", "header": "Principal Investigator", "body": str(settings.get("pi_name") or "Not provided")[:250]},
@@ -65,6 +79,9 @@ def generate_save_url(settings, participant_name, start_date="", end_date="", re
             {"id": "institutional_author", "header": "Author", "body": "This pass was developed by the University of Miami CTSI with support from grant UM1TR004556 of the National Center for Advancing Translational Sciences."},
         ],
     }
+    links = []
+    if contact and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", contact):
+        links.append({"id": "email_link", "uri": "mailto:" + contact, "description": "Contact PI"})
     hub_url = settings.get("participant_hub_url")
     if hub_url:
         # Google Pass Builder places homepageUri on the GenericClass.
@@ -73,21 +90,17 @@ def generate_save_url(settings, participant_name, start_date="", end_date="", re
             "uri": hub_url,
             "description": "Study Information & Resources",
         }
-        generic_object["linksModuleData"] = {
-            "uris": [{
-                "id": "link-0",
-                "uri": hub_url,
-                "description": "Study Information & Resources"
-            }]
-        }
+        links.append({"id": "link-0", "uri": hub_url, "description": "Study Information & Resources"})
         generic_object["textModulesData"].insert(1, {
             "id": "participant_resources",
             "header": "Study Information & Resources",
             "body": "Open the study's general information, documents, and contacts using the link below."
         })
+    if links:
+        generic_object["linksModuleData"] = {"uris": links}
     if settings.get("study_notes"):
         generic_object["textModulesData"].append({"id": "study_notes", "header": "Study description / notes", "body": str(settings["study_notes"])[:1000]})
-    color = str(settings.get("card_background") or "#005030")
+    color = str(settings.get("card_background") or "#FFFFFF")
     if re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
         generic_object["hexBackgroundColor"] = color
     base_url = os.getenv("RESEARCHPASS_PUBLIC_API_BASE", "https://researchpass-api-dev-czc2e6b8d8fyg0c6.eastus2-01.azurewebsites.net").rstrip("/")
