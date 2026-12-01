@@ -59,7 +59,11 @@ class GoogleWalletLinkTests(unittest.TestCase):
         obj = wallet_payload["genericObjects"][0]
         self.assertEqual(obj["classId"], "1234567890123456789.researchpass_test_POC-2026-001")
         self.assertEqual(obj["header"]["defaultValue"]["value"], "Synthetic Participant")
-        self.assertEqual(obj["subheader"]["defaultValue"]["value"], "Synthetic Study")
+        self.assertEqual(obj["subheader"]["defaultValue"]["value"], "Research Participant")
+        self.assertEqual(obj["cardTitle"]["defaultValue"]["value"], "Synthetic Study")
+        helpful = next(item for item in obj["textModulesData"] if item.get("id") == "helpful_information")
+        self.assertIn("Start Date: 2026-01-01", helpful["body"])
+        self.assertNotIn("End Date:", helpful["body"])
         self.assertNotIn("barcode", obj)
         self.assertEqual(next(item["body"] for item in obj["textModulesData"] if item.get("id") == "participant_name"), "Synthetic Participant")
         self.assertEqual(next(item["body"] for item in obj["textModulesData"] if item.get("header") == "Study start"), "2026-01-01")
@@ -70,6 +74,7 @@ class GoogleWalletLinkTests(unittest.TestCase):
 
     def test_published_hub_link_is_in_google_wallet(self):
         settings = self._settings()
+        settings["contact_email"] = "study@example.test"
         settings["participant_hub_url"] = "https://example.test/participant.html?study=POC-2026-001"
         with patch.dict(os.environ, self._env(), clear=False):
             url = generate_save_url(settings, "Synthetic Participant")
@@ -77,7 +82,10 @@ class GoogleWalletLinkTests(unittest.TestCase):
         payload = jwt.decode(token, self.public_pem, algorithms=["RS256"], audience="google")["payload"]
         obj = payload["genericObjects"][0]
         generic_class = payload["genericClasses"][0]
-        link = obj["linksModuleData"]["uris"][0]
+        links = {item["id"]: item for item in obj["linksModuleData"]["uris"]}
+        self.assertEqual(links["email_link"]["uri"], "mailto:study@example.test")
+        self.assertEqual(links["email_link"]["description"], "Contact PI")
+        link = links["link-0"]
         self.assertEqual(link["id"], "link-0")
         self.assertEqual(link["uri"], settings["participant_hub_url"])
         self.assertEqual(link["description"], "Study Information & Resources")
